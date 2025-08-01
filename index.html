@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>T-Rex AR con QR</title>
-  <!-- A-Frame + AR.js -->
+  <!-- A-Frame y AR.js -->
   <script src="https://aframe.io/releases/1.4.2/aframe.min.js" defer></script>
   <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js" defer></script>
 
@@ -19,11 +19,12 @@
       font-family: Arial, sans-serif;
       color: white;
     }
+    /* Pantalla de carga */
     #loading-screen {
       position: fixed;
       top: 0; left: 0;
       width: 100%; height: 100%;
-      background: #000;
+      background: #0000ff; /* Azul brillante para ver que está activo */
       display: flex;
       flex-direction: column;
       justify-content: center;
@@ -34,50 +35,57 @@
     }
     #loading-screen h1 {
       font-size: 2em;
-      color: #0f0;
       margin: 0 0 10px 0;
     }
     #loading-screen p {
       font-size: 1.2em;
-      color: #ccc;
+      margin: 10px 0;
     }
     #start-btn {
       margin-top: 30px;
-      padding: 15px 40px;
+      padding: 16px 40px;
       font-size: 1.5em;
-      background: #f44336;
-      color: white;
+      background: white;
+      color: #0000ff;
       border: none;
       border-radius: 12px;
       cursor: pointer;
+      box-shadow: 0 6px 12px rgba(0,0,0,0.3);
     }
+    #start-btn:hover {
+      background: #e0e0e0;
+    }
+    /* Escena AR */
     #ar-scene {
       display: none;
       width: 100%;
       height: 100%;
     }
-    #status {
+    /* Estado del QR */
+    #qr-status {
       position: absolute;
       bottom: 20px;
       left: 0;
       width: 100%;
       text-align: center;
-      font-size: 1.2em;
+      font-size: 1.3em;
       color: yellow;
       z-index: 2000;
       opacity: 0;
-      transition: opacity 0.5s;
+      transition: opacity 0.5s ease;
     }
-    .visible { opacity: 1; }
+    #qr-status.visible {
+      opacity: 1;
+    }
   </style>
 </head>
 <body>
 
-  <!-- Pantalla de carga -->
+  <!-- Pantalla de inicio -->
   <div id="loading-screen">
-    <h1>🦖 T-Rex AR</h1>
-    <p>Preparando realidad aumentada...</p>
-    <button id="start-btn">👉 TOCAR PARA INICIAR</button>
+    <h1>🎥 Cámara requerida</h1>
+    <p>Este sitio necesita acceso a la cámara para mostrar Realidad Aumentada.</p>
+    <button id="start-btn">👉 TOCAR PARA ACTIVAR CÁMARA</button>
   </div>
 
   <!-- Escena AR -->
@@ -85,15 +93,15 @@
     <a-scene
       embedded
       vr-mode-ui="enabled: false"
-      renderer="logarithmicDepthBuffer: true; background: #111;"
+      renderer="logarithmicDepthBuffer: true; antialias: true;"
       arjs="sourceType: webcam; debugUIEnabled: false; detectionMode: mono_and_matrix;"
     >
-      <!-- Modelo local (desde el repositorio) -->
+      <!-- Modelo 3D local (desde el repositorio) -->
       <a-asset-item id="trex-model" src="trex.glb"></a-asset-item>
 
       <!-- Marcador QR -->
       <a-marker type="qr" value="trex-animado" id="trex-marker">
-        <!-- T-Rex con rotación continua -->
+        <!-- T-Rex con animación de rotación -->
         <a-entity
           position="0 0 0"
           scale="2.5 2.5 2.5"
@@ -115,23 +123,38 @@
     </a-scene>
 
     <!-- Estado del QR -->
-    <div id="status">🔍 Escaneando código QR...</div>
+    <div id="qr-status">🔍 Escaneando código QR...</div>
   </div>
 
   <script>
     const loadingScreen = document.getElementById('loading-screen');
     const startBtn = document.getElementById('start-btn');
     const arScene = document.getElementById('ar-scene');
-    const qrStatus = document.getElementById('status');
+    const qrStatus = document.getElementById('qr-status');
 
-    // Botón para iniciar AR
+    // === 1. Verificar si se puede acceder a la cámara ===
+    function checkCameraPermission() {
+      navigator.mediaDevices.getUserMedia({ video: true })
+        .then(stream => {
+          // Éxito: cerrar stream temporalmente
+          stream.getTracks().forEach(track => track.stop());
+          // Mostrar botón (usuario debe tocar para iniciar AR)
+          startBtn.style.display = 'block';
+        })
+        .catch(err => {
+          console.error('Error al acceder a la cámara:', err);
+          alert('No se pudo acceder a la cámara. Asegúrate de permitirla en el navegador.');
+        });
+    }
+
+    // === 2. Iniciar AR al tocar el botón ===
     startBtn.addEventListener('click', () => {
       loadingScreen.style.display = 'none';
       arScene.style.display = 'block';
     });
 
-    // Detectar si el QR está visible
-    function checkQR() {
+    // === 3. Detectar si el QR está visible ===
+    function checkQRStatus() {
       const marker = document.querySelector('a-marker');
       if (marker) {
         if (marker.getAttribute('visible')) {
@@ -142,12 +165,13 @@
           qrStatus.classList.remove('visible');
         }
       }
-      setTimeout(checkQR, 500); // Repetir
+      setTimeout(checkQRStatus, 500); // Verificar cada 0.5s
     }
 
-    // Iniciar verificación del QR
+    // === 4. Iniciar al cargar ===
     window.onload = () => {
-      checkQR(); // Iniciar escucha
+      checkCameraPermission();  // Verificar acceso
+      checkQRStatus();          // Iniciar escucha del QR
     };
   </script>
 </body>
